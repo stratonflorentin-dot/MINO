@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>M.I.N.O.</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#01060c;color:#a9eeff;font:16px system-ui;letter-spacing:.08em}main{width:min(380px,85vw);padding:32px;border:1px solid #1984a4;background:#04121a;box-shadow:0 0 48px #0a557766}.head{display:flex;align-items:center;gap:16px}img{width:56px;height:56px}h1{margin:0;font-size:30px;letter-spacing:.2em}p{margin:4px 0 0;color:#7eaab8;font-size:12px;line-height:1.6}form{display:flex;margin-top:24px}input{width:100%;padding:12px;border:1px solid #1984a4;background:#02090d;color:#d6f9ff;font-size:18px;letter-spacing:.25em;outline:0}button{margin-left:8px;padding:0 16px;border:1px solid #39c9ef;background:#0b6680;color:#fff;font-weight:700;cursor:pointer}.error{min-height:18px;margin:12px 0 0;color:#ff8585;font-size:11px}ul{list-style:none;margin:20px 0 0;padding:14px 0 0;border-top:1px solid #0d3a4a;font-size:11px;color:#7eaab8}li{display:flex;justify-content:space-between;gap:12px;padding:3px 0}li b{font-weight:400;color:#d6f9ff;text-align:right}li b.ok{color:#5df2a8}li b.bad{color:#ffb070}.keys{margin-top:14px;font-size:10px;color:#4f7d8c;line-height:1.7}</style>
+</head><body><main>
+<div class="head"><img src="icon.png" alt=""><div><h1>M.I.N.O.</h1><p>LOCAL DESKTOP ASSISTANT</p></div></div>
+<form id="form"><input id="passcode" type="password" inputmode="numeric" autocomplete="off" autofocus placeholder="PASSCODE" aria-label="MINO passcode"><button>UNLOCK</button></form>
+<div id="error" class="error"></div>
+<ul><li>Brain <b id="brain">starting</b></li><li>Interface <b id="face">starting</b></li></ul>
+<div class="keys">Ctrl+Alt+M show / hide &nbsp;·&nbsp; Ctrl+Alt+Space talk<br>Closing the window keeps MINO listening in the tray.</div>
+</main><script>
+const form=document.querySelector('#form'),input=document.querySelector('#passcode'),error=document.querySelector('#error')
+function paint(s){for(const k of ['brain','face']){const el=document.getElementById(k);el.textContent=s[k];el.className=/online|ready/.test(s[k])?'ok':/fail|offline|not answering/.test(s[k])?'bad':''}}
+window.minoDesktop.onStatus(paint)
+window.minoDesktop.status().then(paint)
+form.addEventListener('submit',async e=>{e.preventDefault();const r=await window.minoDesktop.unlock(input.value);if(r===true)return;if(r==='wait'){error.textContent='The interface is still starting — try again in a moment.';return}input.value='';error.textContent='Incorrect passcode.';input.focus()})
+</script></body></html>

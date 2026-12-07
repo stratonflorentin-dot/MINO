@@ -1,0 +1,7 @@
+face-points.bin is a point sampling of the "Infinite, 3D Head Scan"
+by Lee Perry-Smith (www.triplegangers.com), licensed under Creative
+Commons Attribution 3.0 Unported (CC BY 3.0).
+Source OBJ and licence text: scripts/assets/LeePerrySmith.obj and
+scripts/assets/LeePerrySmith_License.txt.
+Permissions beyond the scope of this license may be available at
+http://www.ir-ltd.net/

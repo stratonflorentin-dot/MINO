@@ -1,0 +1,35 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# MINO's own runtime state: what he has been told to remember, and reminders
+# still waiting to fire. Personal by definition, and regenerated if lost.
+.mino/
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Copied out of node_modules by scripts/start.mjs — 34MB of build output.
+public/mediapipe/
+.vercel
+
+# Older QR output location; the current phone QR lives in ignored .mino/.
+mino-qr.png

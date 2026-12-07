@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MINO Wallpaper</title>
+<style>
+  :root {
+    --cyan: #5fe3ff; --cyan-dim: #1d7d99; --ice: #d8f8ff; --amber: #ffb547; --red: #ff5d5d; --green: #5df2a8;
+    --bg: #01050a; --panel: rgba(4, 22, 32, 0.42); --line: rgba(95, 227, 255, 0.22);
+    --mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
+    --sans: "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ice); font-family: var(--sans); user-select: none; cursor: default; }
+  canvas#globe { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  .vignette { position: fixed; inset: 0; pointer-events: none; background:
+      radial-gradient(ellipse at 66% 52%, transparent 0 38%, rgba(1, 5, 10, 0.55) 70%, rgba(1, 5, 10, 0.92) 100%); }
+  .scan { position: fixed; inset: 0; pointer-events: none; opacity: .07;
+      background: repeating-linear-gradient(0deg, #fff 0 1px, transparent 1px 3px); mix-blend-mode: overlay; }
+
+  /* Reactor rings drawn around the globe; positioned from JS. */
+  #rings { position: fixed; pointer-events: none; transform: translate(-50%, -50%); }
+  #rings circle { fill: none; }
+  .spin { transform-origin: 50% 50%; animation: spin 60s linear infinite; }
+  .spin.rev { animation-direction: reverse; animation-duration: 90s; }
+  .spin.fast { animation-duration: 24s; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .hud { position: fixed; inset: 0; pointer-events: none; padding: 5vh 4vw; display: grid;
+      grid-template-columns: minmax(300px, 30vw) 1fr; grid-template-rows: auto 1fr auto; gap: 2vh 3vw; }
+  .brand { grid-column: 1; }
+  .brand h1 { margin: 0; font-weight: 600; font-size: clamp(28px, 3.2vw, 54px); letter-spacing: .42em; color: var(--cyan);
+      text-shadow: 0 0 18px rgba(95, 227, 255, .55); }
+  .brand p { margin: .6em 0 0; font: 11px var(--mono); letter-spacing: .32em; color: var(--cyan-dim); text-transform: uppercase; }
+  .clock { grid-column: 2; justify-self: end; text-align: right; }
+  .clock .time { font-weight: 300; font-size: clamp(54px, 7vw, 120px); line-height: .9; letter-spacing: .04em;
+      color: var(--ice); text-shadow: 0 0 24px rgba(95, 227, 255, .35); font-variant-numeric: tabular-nums; }
+  .clock .time small { font-size: .32em; color: var(--cyan); margin-left: .2em; }
+  .clock .date { margin-top: .8em; font: 13px var(--mono); letter-spacing: .3em; color: var(--cyan); text-transform: uppercase; }
+  .clock .greet { margin-top: .5em; font-size: 15px; letter-spacing: .12em; color: rgba(216, 248, 255, .7); }
+
+  .side { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: 1.6vh; align-self: center; }
+  .panel { position: relative; padding: 14px 16px 12px; background: var(--panel); border: 1px solid var(--line);
+      backdrop-filter: blur(3px); clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
+  .panel::before { content: ""; position: absolute; left: 0; top: 0; width: 34px; height: 2px; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+  .panel h2 { margin: 0 0 10px; font: 600 10px var(--mono); letter-spacing: .34em; color: var(--cyan); text-transform: uppercase;
+      display: flex; justify-content: space-between; }
+  .panel h2 span { color: var(--cyan-dim); letter-spacing: .1em; font-weight: 400; }
+  .row { display: grid; grid-template-columns: 64px 1fr 52px; align-items: center; gap: 10px; font: 11px var(--mono);
+      letter-spacing: .12em; color: rgba(216, 248, 255, .78); margin: 7px 0; }
+  .row b { text-align: right; font-weight: 400; color: var(--ice); font-variant-numeric: tabular-nums; }
+  .bar { height: 4px; background: rgba(95, 227, 255, .12); position: relative; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: 0%; background: linear-gradient(90deg, var(--cyan-dim), var(--cyan));
+      box-shadow: 0 0 8px var(--cyan); transition: width .9s cubic-bezier(.2, .8, .2, 1); }
+  .bar.warn i { background: linear-gradient(90deg, #8a5a14, var(--amber)); box-shadow: 0 0 8px var(--amber); }
+  .bar.hot i { background: linear-gradient(90deg, #7a1f1f, var(--red)); box-shadow: 0 0 8px var(--red); }
+  .kv { display: flex; justify-content: space-between; font: 11px var(--mono); letter-spacing: .12em; margin: 6px 0;
+      color: rgba(216, 248, 255, .7); }
+  .kv b { font-weight: 400; color: var(--ice); }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 8px; background: var(--cyan-dim); vertical-align: 1px; }
+  .dot.on { background: var(--green); box-shadow: 0 0 10px var(--green); animation: pulse 2.4s ease-in-out infinite; }
+  .dot.off { background: var(--red); box-shadow: 0 0 10px var(--red); }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  .feed { grid-column: 1 / span 2; grid-row: 3; display: grid; grid-template-columns: minmax(300px, 30vw) 1fr; gap: 3vw; align-items: end; }
+  .log { font: 11px/1.7 var(--mono); letter-spacing: .06em; color: rgba(216, 248, 255, .62); max-height: 9.5em; overflow: hidden;
+      mask-image: linear-gradient(to top, #000 70%, transparent); }
+  .log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log .you { color: var(--cyan); }
+  .log .mino { color: var(--ice); }
+  .log .task { color: var(--amber); }
+  .ticker { justify-self: end; text-align: right; font: 10px/1.8 var(--mono); letter-spacing: .28em; color: var(--cyan-dim); }
+  .ticker b { color: var(--cyan); font-weight: 400; }
+  /* Nothing moves while a window covers the desktop. */
+  body.paused *, body.paused *::after { animation-play-state: paused !important; }
+
+  /* Programs orbiting the globe. */
+  #apps { position: fixed; inset: 0; pointer-events: none; }
+  .app { position: absolute; left: 0; top: 0; width: 52px; height: 52px; margin: -26px 0 0 -26px; display: grid; place-items: center;
+      border-radius: 50%; will-change: transform, opacity;
+      background: radial-gradient(circle at 50% 40%, rgba(95, 227, 255, .22), rgba(3, 18, 28, .78) 62%);
+      border: 1px solid rgba(95, 227, 255, .45);
+      box-shadow: 0 0 16px rgba(95, 227, 255, .3), inset 0 0 12px rgba(95, 227, 255, .22);
+      transition: box-shadow .18s, border-color .18s, background .18s; }
+  .app img { width: 30px; height: 30px; filter: drop-shadow(0 0 5px rgba(95, 227, 255, .55)); }
+  .app .glyph { font: 600 22px var(--sans); color: var(--cyan); }
+  .app .label { position: absolute; top: 100%; margin-top: 10px; font: 10px var(--mono); letter-spacing: .2em; text-transform: uppercase;
+      white-space: nowrap; color: var(--ice); opacity: 0; transition: opacity .18s; text-shadow: 0 0 6px #000, 0 0 12px #000; }
+  .app.hot { border-color: var(--ice); background: radial-gradient(circle at 50% 40%, rgba(95, 227, 255, .45), rgba(3, 18, 28, .8) 64%);
+      box-shadow: 0 0 34px var(--cyan), inset 0 0 18px rgba(95, 227, 255, .5); }
+  .app.hot .label { opacity: 1; }
+  .app.launching { animation: fire .7s ease-out; }
+  #app-focus { position: fixed; transform: translateX(-50%); pointer-events: none; font: 600 13px var(--mono); letter-spacing: .3em;
+      text-transform: uppercase; color: var(--cyan); text-shadow: 0 0 12px rgba(95, 227, 255, .7), 0 0 4px #000; white-space: nowrap; }
+  @keyframes fire { 0% { box-shadow: 0 0 0 0 rgba(216, 248, 255, .9); } 100% { box-shadow: 0 0 0 46px rgba(216, 248, 255, 0); } }
+
+  /* The launcher (Ctrl+Alt+G): the same globe over the desktop, with search. */
+  body.launcher { background: rgba(1, 5, 10, .9); }
+  body.launcher .side, body.launcher .log { display: none; }
+  body.launcher .app { pointer-events: auto; cursor: pointer; }
+  #search { position: fixed; left: 50%; bottom: 6vh; transform: translateX(-50%); width: min(620px, 86vw); display: none; pointer-events: auto; }
+  body.launcher #search { display: block; }
+  #search input { width: 100%; padding: 16px 20px; background: rgba(2, 14, 22, .85); border: 1px solid rgba(95, 227, 255, .5);
+      color: var(--ice); font: 16px var(--mono); letter-spacing: .14em; outline: none; box-shadow: 0 0 30px rgba(95, 227, 255, .15);
+      clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); }
+  #search input::placeholder { color: var(--cyan-dim); }
+  #search .hint { margin-top: 10px; text-align: center; font: 10px var(--mono); letter-spacing: .22em; color: var(--cyan-dim); text-transform: uppercase; }
+  #results { position: absolute; bottom: calc(100% + 12px); left: 0; right: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px; max-height: 46vh; overflow: hidden; }
+  #results button { display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: rgba(2, 14, 22, .88);
+      border: 1px solid rgba(95, 227, 255, .22); color: var(--ice); font: 11px var(--mono); letter-spacing: .06em; text-align: left;
+      cursor: pointer; overflow: hidden; }
+  #results button img, #results button .glyph { width: 24px; height: 24px; flex: none; font: 600 16px var(--sans); color: var(--cyan); text-align: center; }
+  #results button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #results button.sel, #results button:hover { border-color: var(--cyan); box-shadow: 0 0 16px rgba(95, 227, 255, .35); }
+  .coords { position: fixed; font: 10px var(--mono); letter-spacing: .2em; color: var(--cyan); pointer-events: none;
+      text-shadow: 0 0 8px var(--cyan); transform: translate(14px, -50%); white-space: nowrap; }
+  .coords::before { content: ""; position: absolute; left: -14px; top: 50%; width: 10px; height: 1px; background: var(--cyan); }
+</style>
+</head>
+<body>
+<canvas id="globe"></canvas>
+<svg id="rings" viewBox="0 0 1000 1000" aria-hidden="true">
+  <g class="spin"><circle cx="500" cy="500" r="430" stroke="rgba(95,227,255,.28)" stroke-width="1.2" stroke-dasharray="2 10"/></g>
+  <g class="spin rev"><circle cx="500" cy="500" r="462" stroke="rgba(95,227,255,.5)" stroke-width="2" stroke-dasharray="120 40 8 40 260 60"/></g>
+  <circle cx="500" cy="500" r="480" stroke="rgba(95,227,255,.12)" stroke-width="1"/>
+  <g class="spin fast"><circle cx="500" cy="500" r="496" stroke="rgba(95,227,255,.7)" stroke-width="3" stroke-dasharray="40 1520"/></g>
+</svg>
+<div class="vignette"></div>
+<div class="scan"></div>
+<div id="home" class="coords" hidden></div>
+<div id="apps"></div>
+<div id="search">
+  <div id="results"></div>
+  <input id="q" type="text" placeholder="OPEN ANY APP…" autocomplete="off" spellcheck="false">
+  <div class="hint">Click an app · type to search · Enter to open · right-click to pin or unpin · Esc to close</div>
+</div>
+
+<div class="hud">
+  <div class="brand">
+    <h1>M.I.N.O.</h1>
+    <p>Just a rather very intelligent system</p>
+  </div>
+  <div class="clock">
+    <div class="time" id="time">--:--<small id="sec">--</small></div>
+    <div class="date" id="date"></div>
+    <div class="greet" id="greet"></div>
+  </div>
+
+  <div class="side">
+    <div class="panel">
+      <h2>System <span id="host"></span></h2>
+      <div class="row">CPU <div class="bar" id="cpuBar"><i></i></div><b id="cpu">--</b></div>
+      <div class="row">Memory <div class="bar" id="memBar"><i></i></div><b id="mem">--</b></div>
+      <div class="row">Disk C <div class="bar" id="diskBar"><i></i></div><b id="disk">--</b></div>
+      <div class="kv">Uptime <b id="uptime">--</b></div>
+    </div>
+    <div class="panel">
+      <h2>Links</h2>
+      <div class="kv"><span><i class="dot" id="brainDot"></i>Brain</span><b id="brain">--</b></div>
+      <div class="kv"><span><i class="dot" id="voiceDot"></i>Voice</span><b id="voice">--</b></div>
+      <div class="kv"><span><i class="dot" id="phoneDot"></i>Phone</span><b id="phone">--</b></div>
+      <div class="kv"><span><i class="dot" id="netDot"></i>Network</span><b id="net">--</b></div>
+    </div>
+  </div>
+
+  <div class="feed">
+    <div class="log" id="log"></div>
+    <div class="ticker" id="ticker"></div>
+  </div>
+</div>
+
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.js" } }</script>
+<script type="module" src="wallpaper.js"></script>
+</body>
+</html>
