@@ -620,6 +620,8 @@ try {
 
 /** Until when the Kimi lane is skipped after reporting it is out of credits. */
 let kimiBenchedUntil = 0
+/** Which model answers every turn: 'claude' (default) or 'auto' (Kimi/Groq first, Claude for actions). */
+const CLAUDE_BRAIN = (process.env.MINO_BRAIN ?? 'claude').toLowerCase() === 'claude'
 
 /** Until when each speech provider is skipped after refusing outright. */
 const ttsBenched = { vs: 0, eleven: 0, groq: 0 }
@@ -1514,7 +1516,7 @@ let claudeSessionId = null
  * bridge stops asking Claude for a while — Groq then covers actions with
  * its own tools instead of relaying the refusal to the user as speech.
  */
-const CLAUDE_WALL = /organization has disabled Claude subscription/i
+const CLAUDE_WALL = /organization has disabled Claude subscription|Failed to authenticate|OAuth session expired|Invalid API key|Please run \/login|not logged in/i
 let claudeBlockedUntil = 0
 const claudeDown = () => Date.now() < claudeBlockedUntil
 const CLAUDE_UNAVAILABLE = 'claude-unavailable'
@@ -1818,7 +1820,23 @@ wss.on('connection', (socket) => {
           groqHistory,
           ctx,
         )
-        try {
+        // Claude as the main brain (MINO_BRAIN=claude, the default): every
+        // turn — chat, reasoning and actions — goes to Claude with its full
+        // tool belt. Kimi/Groq only cover a turn when Claude is blocked or fails.
+        if (CLAUDE_BRAIN && !claudeDown()) {
+          try {
+            text = await ctx.delegate(msg.text)
+            if (text) {
+              groqHistory.push({ role: 'user', content: msg.text }, { role: 'assistant', content: text })
+              if (groqHistory.length > 24) groqHistory.splice(0, groqHistory.length - 24)
+            }
+          } catch (err) {
+            if (signal.aborted || ctx.streamed) throw err
+            console.warn(`[mino] Claude brain failed (${err?.message ?? err}) — backup brain covers the turn`)
+            ctx.delegated = false
+          }
+        }
+        if (text === undefined) try {
           text = kimiEnabled() && Date.now() > kimiBenchedUntil ? await ctx.kimi(msg.text) : await runGroq()
         } catch (err) {
           // A lane failing (rate limit, a bad sample, an outage) is no reason
@@ -1868,7 +1886,7 @@ wss.on('connection', (socket) => {
       clearReminderSink(reminderSink)
       console.log('[mino] Groq client disconnected')
     })
-    console.log(`[mino] ${kimiEnabled() ? 'Kimi' : 'Groq'} brain ready`)
+    console.log(`[mino] ${CLAUDE_BRAIN ? 'Claude' : kimiEnabled() ? 'Kimi' : 'Groq'} brain ready`)
     return
   }
 
