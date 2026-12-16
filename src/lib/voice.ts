@@ -3,6 +3,7 @@ import { getMic } from './audio'
 import { speakingNow, speakingSince } from './tts'
 import { startVad, type Vad } from './vad'
 import { caps } from './capabilities'
+import { checkVoice } from './voiceid'
 
 /**
  * The voice loop.
@@ -472,6 +473,8 @@ async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
     const mode = h.mode()
     if (mode === 'deaf') return
     const t0 = performance.now()
+    // Voice ID runs alongside transcription, so it costs no extra wait.
+    const voiceCheck = checkVoice(blob)
     try {
       const res = await fetch(`${BRIDGE_HTTP_URL}/stt`, {
         method: 'POST',
@@ -498,6 +501,13 @@ async function startElevenVoice(h: VoiceHandlers): Promise<Voice> {
       // threshold stops most of it at the door; this catches the rest.
       if (isEcho(said, speakingNow())) {
         drop('echo of his own voice')
+        return
+      }
+
+      // Not the owner's voice: the TV, a video, a guest. Ignored entirely.
+      const verdict = await voiceCheck
+      if (verdict?.owner === false) {
+        drop(`not your voice (score ${verdict.score ?? '?'})`)
         return
       }
 

@@ -26,6 +26,8 @@ import { groqEnabled, groqReply } from './groq.mjs'
 import { kimiEnabled, kimiReply } from './kimi.mjs'
 import { setReminderSink, clearReminderSink, rearmReminders } from './remind.mjs'
 import { transcribeAudio } from './stt.mjs'
+import { checkClip } from './voiceid.mjs'
+import { instantReply } from './instant.mjs'
 import { piperAvailable, piperSpeak, looksSwahili } from './piper.mjs'
 import { homedir, tmpdir } from 'node:os'
 import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
@@ -1234,6 +1236,23 @@ const handleRequest = async (req, res) => {
   // use, and a server-side transcriber cannot. Detecting that the user is
   // speaking at all is done locally with voice-activity detection, which never
   // touches this endpoint; this is only for the words.
+  // Voice ID: the face posts each utterance as raw 16 kHz Float32 PCM, in
+  // parallel with /stt, and drops the transcript if it is not the owner.
+  if (req.method === 'POST' && req.url === '/voiceid') {
+    const chunks = []
+    let size = 0
+    for await (const chunk of req) {
+      chunks.push(chunk)
+      size += chunk.length
+      if (size > 4 * 1024 * 1024) { req.destroy(); return }
+    }
+    const buf = Buffer.concat(chunks)
+    const pcm = new Float32Array(buf.buffer, buf.byteOffset, Math.floor(buf.length / 4))
+    const verdict = await checkClip(Float32Array.from(pcm))
+    res.writeHead(200, { ...cors, 'content-type': 'application/json' })
+    return res.end(JSON.stringify(verdict))
+  }
+
   if (req.method === 'POST' && req.url === '/stt') {
     if (!elevenKey()) {
       res.writeHead(503, cors)
@@ -1746,6 +1765,15 @@ wss.on('connection', (socket) => {
         controller?.abort()
         send({ type: 'text', ask: msg.id, delta: 'Stopped, sir.' })
         send({ type: 'done', ask: msg.id, text: 'Stopped, sir.' })
+        return
+      }
+      // Instant local path: time, volume, media, lock, known apps and Voice
+      // ID enrollment answered in ~0.1 s, with no model call at all.
+      const instant = await instantReply(msg.text).catch(() => null)
+      if (instant) {
+        console.log(`[mino] ask ${msg.id}: ${msg.text.slice(0, 80)} — instant: ${instant.slice(0, 60)}`)
+        send({ type: 'text', ask: msg.id, delta: instant })
+        send({ type: 'done', ask: msg.id, text: instant })
         return
       }
       if (busy) {
