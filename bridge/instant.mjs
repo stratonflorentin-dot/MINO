@@ -54,7 +54,11 @@ export async function instantReply(text) {
     clearTimeout(enrollTimer)
     if (voiceIdActive()) return sw ? 'Tayari, nimeijua sauti yako. Sasa nitakusikiliza wewe peke yako.' : 'Done, sir. I know your voice now, and I will answer only you.'
   }
-  if (/ (learn|remember|save|enroll|train) (my|your|the owner's)? ?voice /.test(t) || / jifunze sauti yangu /.test(t)) {
+  // Loose on purpose: people say it many ways ("study my voice", "can you get
+  // to know my voice", "recognise my voice"), and speech-to-text garbles it.
+  const wantsLearn = (/ (my|me|the owner's) ?voice\b/.test(t) && / (learn|learning|study|studying|remember|save|enrol+|register|train|know|recogni[sz]e|memori[sz]e|record|capture|teach|identify|listen to) /.test(t))
+    || / (jifunze|soma|kumbuka|tambua|rekodi|ijue|uijue|hifadhi) (sauti yangu|sauti)\b/.test(t) || / sauti yangu (ijue|jifunze|kumbuka) /.test(t)
+  if (wantsLearn && !/ (forget|delete|reset|clear|sahau|futa) /.test(t)) {
     if (!modelReady()) return 'The voice model is missing, so I cannot learn your voice yet.'
     startEnroll()
     enrollSeen = 0
